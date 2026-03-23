@@ -9,11 +9,16 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from climate_hub.acfreedom.control import DeviceControl
 from climate_hub.acfreedom.coordinator import DeviceCoordinator
 from climate_hub.acfreedom.exceptions import DeviceNotFoundError
-from climate_hub.api.models import Device
+from climate_hub.api.models import Device, DeviceType
 from climate_hub.webapp.dependencies import get_coordinator
 from climate_hub.webapp.models import DeviceListResponse, DeviceStatusDTO
 
 router = APIRouter(prefix="/devices")
+
+
+def _is_controllable(device: Device) -> bool:
+    """Check if device is a real controllable unit (not a virtual group)."""
+    return device.device_type != DeviceType.UNKNOWN
 
 
 def _to_dto(device: Device) -> DeviceStatusDTO:
@@ -27,6 +32,7 @@ def _to_dto(device: Device) -> DeviceStatusDTO:
     """
     return DeviceStatusDTO(
         endpoint_id=device.endpoint_id,
+        device_type=device.device_type,
         friendly_name=device.friendly_name,
         is_online=device.is_online,
         state=device.state,
@@ -57,7 +63,7 @@ async def list_devices(
         List of devices from cache
     """
     devices = coordinator.get_devices()
-    return DeviceListResponse(devices=[_to_dto(d) for d in devices])
+    return DeviceListResponse(devices=[_to_dto(d) for d in devices if _is_controllable(d)])
 
 
 @router.get("/{device_id}", response_model=DeviceStatusDTO)

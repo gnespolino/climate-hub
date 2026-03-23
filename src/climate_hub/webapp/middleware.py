@@ -4,76 +4,75 @@ from __future__ import annotations
 
 import time
 import uuid
-from collections.abc import Awaitable, Callable
+from typing import Any
 
-from fastapi import Request, Response
-from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from climate_hub.logging_config import get_logger
 
 logger = get_logger(__name__)
 
 
-class RequestLoggingMiddleware(BaseHTTPMiddleware):
-    """Middleware to log all HTTP requests and responses."""
+class RequestLoggingMiddleware:
+    """Pure ASGI middleware to log HTTP requests without breaking WebSocket connections."""
 
-    async def dispatch(
-        self, request: Request, call_next: Callable[[Request], Awaitable[Response]]
-    ) -> Response:
-        """Process request and log details.
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
 
-        Args:
-            request: FastAPI request object
-            call_next: Next middleware/endpoint in chain
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
 
-        Returns:
-            Response from the endpoint
-        """
-        # Generate unique request ID
         request_id = str(uuid.uuid4())
-        request.state.request_id = request_id
+        path = scope.get("path", "")
+        method = scope.get("method", "")
+        client = scope.get("client")
+        client_ip = client[0] if client else None
 
-        # Log request
-        start_time = time.time()
         logger.info(
             "Request started",
             extra={
                 "request_id": request_id,
-                "method": request.method,
-                "path": request.url.path,
-                "client_ip": request.client.host if request.client else None,
+                "method": method,
+                "path": path,
+                "client_ip": client_ip,
             },
         )
 
-        # Process request
-        try:
-            response: Response = await call_next(request)
-            duration = time.time() - start_time
+        start_time = time.time()
+        status_code: int | None = None
 
-            # Log response
+        async def send_wrapper(message: Message) -> None:
+            nonlocal status_code
+            if message["type"] == "http.response.start":
+                status_code = message.get("status")
+                headers: list[Any] = list(message.get("headers", []))
+                headers.append((b"x-request-id", request_id.encode()))
+                message = {**message, "headers": headers}
+            await send(message)
+
+        try:
+            await self.app(scope, receive, send_wrapper)
+            duration = time.time() - start_time
             logger.info(
                 "Request completed",
                 extra={
                     "request_id": request_id,
-                    "method": request.method,
-                    "path": request.url.path,
-                    "status_code": response.status_code,
+                    "method": method,
+                    "path": path,
+                    "status_code": status_code,
                     "duration_ms": round(duration * 1000, 2),
                 },
             )
-
-            # Add request ID to response headers
-            response.headers["X-Request-ID"] = request_id
-            return response
-
         except Exception as e:
             duration = time.time() - start_time
             logger.error(
                 "Request failed",
                 extra={
                     "request_id": request_id,
-                    "method": request.method,
-                    "path": request.url.path,
+                    "method": method,
+                    "path": path,
                     "error": str(e),
                     "error_type": type(e).__name__,
                     "duration_ms": round(duration * 1000, 2),
