@@ -1,17 +1,30 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="it">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Climate Hub</title>
+    <script>
+        (function() {
+            const root = document.documentElement;
+            try {
+                root.dataset.theme = localStorage.getItem('climate-hub-theme') || 'light';
+                root.dataset.palette = localStorage.getItem('climate-hub-palette') || 'sand';
+            } catch (error) {
+                root.dataset.theme = 'light';
+                root.dataset.palette = 'sand';
+            }
+        })();
+    </script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/nouislider@15.7.1/dist/nouislider.min.css" rel="stylesheet">
-    <link href="/static/css/style.css" rel="stylesheet">
+    <link href="/static/css/style.css?v={{ asset_version }}" rel="stylesheet">
 </head>
 <body>
     <div class="ambient">
         <div class="blob blob-1"></div>
         <div class="blob blob-2"></div>
+        <div class="grid-glow"></div>
     </div>
 
     <header class="topbar">
@@ -23,22 +36,67 @@
                     <path d="M12 2c-2.5 3-4 6.5-4 10s1.5 7 4 10"/>
                     <line x1="2" y1="12" x2="22" y2="12"/>
                 </svg>
-                <span>Climate Hub</span>
+                <div>
+                    <span>Climate Hub</span>
+                    <small>Comfort dashboard</small>
+                </div>
             </div>
-            <div class="weather-info" id="weather"></div>
             <div class="topbar-status">
                 <span class="ws-indicator" id="ws-status" title="WebSocket"></span>
                 <button class="btn-refresh" onclick="refreshDevices()" title="Refresh">
                     <i class="fa-solid fa-arrows-rotate"></i>
                 </button>
+                <div class="appearance-menu">
+                    <button class="btn-menu" id="appearance-toggle" title="Aspetto" aria-expanded="false" aria-controls="appearance-panel">
+                        <i class="fa-solid fa-bars"></i>
+                    </button>
+                    <div class="appearance-panel hidden" id="appearance-panel">
+                        <div class="appearance-group">
+                            <span class="appearance-label">Tema</span>
+                            <div class="appearance-options">
+                                <button class="appearance-option" type="button" data-theme-option="light">Chiaro</button>
+                                <button class="appearance-option" type="button" data-theme-option="dark">Scuro</button>
+                            </div>
+                        </div>
+                        <div class="appearance-group">
+                            <span class="appearance-label">Colore</span>
+                            <div class="palette-options">
+                                <button class="palette-option" type="button" data-palette-option="sand">Sand</button>
+                                <button class="palette-option" type="button" data-palette-option="ocean">Ocean</button>
+                                <button class="palette-option" type="button" data-palette-option="forest">Forest</button>
+                                <button class="palette-option" type="button" data-palette-option="sunset">Sunset</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="weather-wrap">
+                <div class="weather-info hidden" id="weather"></div>
+                <div class="popover popover-weather hidden" id="weather-popover"></div>
             </div>
         </div>
     </header>
 
     <main class="container">
+        <section class="device-summary-strip hidden" id="device-summary-strip"></section>
+
+        <section class="summary-strip">
+            <div class="summary-copy">
+                <span class="eyebrow">Panoramica</span>
+                <h1>I tuoi climatizzatori</h1>
+            </div>
+            <div class="summary-metric-wrap">
+                <div class="summary-metric" id="summary-metric-trigger">
+                    <span class="summary-label">Media ambiente</span>
+                    <strong class="summary-value" id="stat-average">--</strong>
+                </div>
+                <div class="popover popover-temps hidden" id="temps-popover"></div>
+            </div>
+        </section>
+
         <div id="loading" class="loading-state">
             <div class="spinner"></div>
-            <p>Connecting to devices...</p>
+            <p>Connessione ai dispositivi...</p>
         </div>
 
         <div id="error-container" class="error-banner hidden" role="alert">
@@ -46,13 +104,29 @@
             <span id="error-message"></span>
         </div>
 
-        <div id="devices-container" class="devices-grid"></div>
+        <section class="devices-section">
+            <div class="section-head">
+                <div>
+                    <span class="eyebrow">Stanze e unità</span>
+                    <h2>Controlli rapidi</h2>
+                </div>
+                <p class="section-caption" id="devices-caption">Monitoraggio in tempo reale con controlli rapidi.</p>
+            </div>
+
+            <div id="devices-empty" class="empty-state hidden">
+                <i class="fa-solid fa-wind"></i>
+                <h3>Nessun dispositivo disponibile</h3>
+                <p>Quando Climate Hub rileverà i climatizzatori, li vedrai qui con i controlli completi.</p>
+            </div>
+
+            <div id="devices-container" class="devices-grid"></div>
+        </section>
     </main>
 
     <!-- Toast -->
     <div id="toast-container" class="toast-container"></div>
 
     <script src="https://cdn.jsdelivr.net/npm/nouislider@15.7.1/dist/nouislider.min.js"></script>
-    <script src="/static/js/dashboard.js"></script>
+    <script src="/static/js/dashboard.js?v={{ asset_version }}"></script>
 </body>
 </html>

@@ -179,7 +179,19 @@ def create_app() -> FastAPI:
 
     @app.get("/")
     async def dashboard(request: Request) -> Response:
-        return templates.TemplateResponse("index.html", {"request": request})
+        static_dir = base_dir / "static"
+        css_path = static_dir / "css" / "style.css"
+        js_path = static_dir / "js" / "dashboard.js"
+        asset_version = str(
+            max(
+                css_path.stat().st_mtime_ns if css_path.exists() else 0,
+                js_path.stat().st_mtime_ns if js_path.exists() else 0,
+            )
+        )
+        return templates.TemplateResponse(
+            "index.html",
+            {"request": request, "asset_version": asset_version},
+        )
 
     @app.websocket("/ws")
     async def websocket_endpoint(websocket: WebSocket) -> None:

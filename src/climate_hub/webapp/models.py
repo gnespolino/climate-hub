@@ -24,6 +24,7 @@ class DeviceStatusDTO(BaseWebModel):
     """Device status data transfer object."""
 
     endpoint_id: str
+    device_type: str
     friendly_name: str
     is_online: bool
     state: int

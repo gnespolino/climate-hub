@@ -8,7 +8,7 @@ from typing import Any
 
 from fastapi import WebSocket
 
-from climate_hub.api.models import Device
+from climate_hub.api.models import Device, DeviceType
 
 logger = logging.getLogger(__name__)
 
@@ -91,22 +91,30 @@ class ConnectionManager:
         from climate_hub.webapp.routes.devices import _to_dto
 
         try:
+            controllable = [d for d in devices if d.device_type != DeviceType.UNKNOWN]
             await websocket.send_json(
                 {
                     "type": "initial_state",
-                    "devices": [_to_dto(device).model_dump(by_alias=True) for device in devices],
+                    "devices": [
+                        _to_dto(device).model_dump(by_alias=True) for device in controllable
+                    ],
                 }
             )
-            logger.info(f"Sent initial state with {len(devices)} devices to new client")
+            logger.info(f"Sent initial state with {len(controllable)} devices to new client")
         except Exception as e:
             logger.error(f"Failed to send initial state: {e}")
 
     async def broadcast_device_update(self, device: Device) -> None:
         """Broadcast single device update with full data to all clients.
 
+        Skips virtual/group devices (unknown type).
+
         Args:
             device: Updated device
         """
+        if device.device_type == DeviceType.UNKNOWN:
+            return
+
         from climate_hub.webapp.routes.devices import _to_dto
 
         await self.broadcast(
