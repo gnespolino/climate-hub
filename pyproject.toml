@@ -19,7 +19,7 @@ textual = "^6.11.0"
 jinja2 = "^3.1.6"
 keyring = "^25.7.0"
 python-json-logger = "^4.0.0"
-fastmcp = "^2.14.2"
+fastmcp = "^3.2.0"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^7.4.0"
